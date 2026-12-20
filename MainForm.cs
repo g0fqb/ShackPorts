@@ -140,10 +140,11 @@ public sealed class MainForm : Form
         var t5 = new TabPage("Wiring diagram");
         t5.Controls.Add(wiring);
 
-        var tabs = new TabControl { Dock = DockStyle.Fill };
+        var tabs = MakeTabs();
         var t1 = new TabPage("Devices"); t1.Controls.Add(split); t1.Controls.Add(fb);
         var t2 = new TabPage("Plug / unplug history"); t2.Controls.Add(history);
         tabs.TabPages.Add(t1); tabs.TabPages.Add(t5); tabs.TabPages.Add(t4); tabs.TabPages.Add(t3); tabs.TabPages.Add(t2);
+        foreach (TabPage p in tabs.TabPages) p.Font = Font;   // tab headers are bold; page contents stay regular
 
         Controls.Add(tabs);
         Controls.Add(ts);
@@ -152,6 +153,33 @@ public sealed class MainForm : Form
         {
             if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); }
         };
+    }
+
+    // Win11's default tab headers are flat grey text and easy to miss (user, 20 Dec 2026):
+    // draw them as clear buttons - selected = accent blue with white text, others = grey boxes.
+    static TabControl MakeTabs()
+    {
+        var accent = Color.FromArgb(0, 103, 192);
+        var tabs = new TabControl
+        {
+            Dock = DockStyle.Fill, DrawMode = TabDrawMode.OwnerDrawFixed,
+            Font = new Font("Segoe UI", 10f, FontStyle.Bold), Padding = new Point(16, 8),
+        };
+        tabs.DrawItem += (_, e) =>
+        {
+            var tc = (TabControl)_!;
+            bool sel = e.Index == tc.SelectedIndex;
+            var r = tc.GetTabRect(e.Index); r.Inflate(-2, -1);
+            using var back = new SolidBrush(sel ? accent : Color.FromArgb(232, 232, 232));
+            e.Graphics.FillRectangle(back, r);
+            using var pen = new Pen(sel ? accent : Color.FromArgb(180, 180, 180));
+            e.Graphics.DrawRectangle(pen, r.X, r.Y, r.Width - 1, r.Height - 1);
+            TextRenderer.DrawText(e.Graphics, tc.TabPages[e.Index].Text, tc.Font, r,
+                sel ? Color.White : Color.FromArgb(40, 40, 40),
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+        };
+        tabs.SelectedIndexChanged += (_, _) => tabs.Invalidate();
+        return tabs;
     }
 
     static DataGridView MakeGrid() => new()
