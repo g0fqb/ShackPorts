@@ -21,6 +21,7 @@ sealed class WiringPanel : UserControl
     readonly App app;
     public bool HideSerials;
     readonly Canvas canvas;
+    readonly LinkLabel leftOut = new() { AutoSize = true, Margin = new Padding(16, 7, 0, 0) };
     readonly List<Node> nodes = new();
     readonly List<Edge> edges = new();
     readonly List<Lane> lanes = new();
@@ -48,8 +49,26 @@ sealed class WiringPanel : UserControl
         refresh.Click += (_, _) => Rebuild();
         var save = new Button { Text = "Save picture…", AutoSize = true };
         save.Click += (_, _) => SavePicture();
-        bar.Controls.Add(refresh); bar.Controls.Add(save);
         canvas = new Canvas { Dock = DockStyle.Fill };
+        bar.Controls.Add(refresh); bar.Controls.Add(save); bar.Controls.Add(leftOut);
+        leftOut.LinkClicked += (_, _) => { app.Store.Data.Settings.IgnoredPrograms.Clear(); app.Store.Save(); Rebuild(); };
+        var tip = new ToolTip();
+        canvas.MouseMove += (_, e) =>
+        {
+            var n = Hit(e.Location);
+            string t = n != null && Ignorable(n) ? "Right-click to leave this program out" : "";
+            if (tip.GetToolTip(canvas) != t) tip.SetToolTip(canvas, t);
+        };
+        canvas.MouseUp += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Right || Hit(e.Location) is not { } n || !Ignorable(n)) return;
+            var prog = n.Title;
+            var fam = AppConfigs.Family(prog);
+            var menu = new ContextMenuStrip();
+            menu.Items.Add($"Leave out {prog}", null, (_, _) => Ignore(prog));
+            if (fam != prog) menu.Items.Add($"Leave out every {fam} setting", null, (_, _) => Ignore(fam));
+            menu.Show(canvas, e.Location);
+        };
         canvas.Paint += (_, e) => { e.Graphics.TranslateTransform(canvas.AutoScrollPosition.X, canvas.AutoScrollPosition.Y); Draw(e.Graphics); };
         Controls.Add(canvas); Controls.Add(bar);
         VisibleChanged += (_, _) => { if (Visible) Rebuild(); };
@@ -59,7 +78,9 @@ sealed class WiringPanel : UserControl
     {
         nodes.Clear(); edges.Clear(); lanes.Clear();
         var devs = app.Store.Data.Devices.Values.ToList();
-        var uses = AppConfigs.PortUses();
+        var ignored = app.Store.Data.Settings.IgnoredPrograms;
+        var uses = AppConfigs.PortUses(ignored);
+        leftOut.Text = ignored.Count == 0 ? "" : $"Left out: {string.Join(", ", ignored)}  (click to bring back)";
         var setups = AppConfigs.Load();
         var pairs = Com0com.Pairs();
         string Partner(string com)
@@ -224,6 +245,25 @@ sealed class WiringPanel : UserControl
         if (t == "" || p.Contains(t)) return true;
         if (t.Contains("log4om") && p.StartsWith("omnirig")) return true;
         return Digital.Any(t.Contains) && Digital.Any(p.StartsWith);
+    }
+
+    Node? Hit(Point p)
+    {
+        var q = new Point(p.X - canvas.AutoScrollPosition.X, p.Y - canvas.AutoScrollPosition.Y);
+        return nodes.LastOrDefault(n => n.Box.Contains(q));
+    }
+
+    // program boxes only (not ports, radios, or merged "A, B, C" boxes)
+    static bool Ignorable(Node n) => n.Col >= 2 && n.Fill != Virt && n.Fill != Radio && n.Fill != Port && n.Fill != AudioC
+        && !n.Title.Contains(", ") && !n.Title.StartsWith("expected") && !n.Title.StartsWith("nothing") && !n.Title.StartsWith("no ")
+        && !n.Title.StartsWith("Log4OM (and");
+
+    void Ignore(string program)
+    {
+        if (!app.Store.Data.Settings.IgnoredPrograms.Contains(program, StringComparer.OrdinalIgnoreCase))
+            app.Store.Data.Settings.IgnoredPrograms.Add(program);
+        app.Store.Save();
+        Rebuild();
     }
 
     Node Add(int col, int row, string title, string sub, Color fill)

@@ -242,7 +242,7 @@ public sealed class MainForm : Form
     public void RefreshAll()
     {
         if (IsDisposed) return;
-        portUses = AppConfigs.PortUses();
+        portUses = AppConfigs.PortUses(app.Store.Data.Settings.IgnoredPrograms);
         string? selId = Selected()?.InstanceId;
         string q = search.Text.Trim();
         var rows = app.Store.Data.Devices.Values

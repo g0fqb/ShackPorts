@@ -58,6 +58,8 @@ public sealed class AppSettings
     public bool PopupRemoval { get; set; } = true;
     public int PopupSeconds { get; set; } = 12;
     public bool FirstRunDone { get; set; }
+    /// <summary>Programs the user told ShackPorts to leave out (e.g. one that is installed but not used).</summary>
+    public List<string> IgnoredPrograms { get; set; } = new();
 }
 
 public sealed class StoreData

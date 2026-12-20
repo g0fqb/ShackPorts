@@ -43,6 +43,12 @@ public static class AppConfigs
     static string Com(string v) { var m = ComRx.Match(v.Trim()); return m.Success ? "COM" + int.Parse(m.Groups[1].Value) : ""; }
 
     /// <summary>Every COM port named in the saved settings of the radio programs ShackPorts knows. Read-only.</summary>
+    public static List<PortUse> PortUses(IEnumerable<string>? ignored)
+    {
+        var skip = new HashSet<string>(ignored ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        return PortUses().Where(u => !skip.Contains(u.Program) && !skip.Contains(Family(u.Program))).ToList();
+    }
+
     public static List<PortUse> PortUses()
     {
         var list = new List<PortUse>();
