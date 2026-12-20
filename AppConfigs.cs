@@ -7,7 +7,7 @@ public sealed record ProgramSetup(string Program, string InName, string OutName,
     string PttMethod = "", string PttPort = "");
 
 /// <summary>A program's saved settings name this COM port. What = what it uses it for.</summary>
-public sealed record PortUse(string Program, string Com, string What, string Source);
+public sealed record PortUse(string Program, string Com, string What, string Source, int Slot = -1, string Tag = "");
 
 public static class AppConfigs
 {
@@ -46,7 +46,7 @@ public static class AppConfigs
     public static List<PortUse> PortUses()
     {
         var list = new List<PortUse>();
-        void Add(string prog, string port, string what, string src) { var c = Com(port); if (c != "") list.Add(new(prog, c, what, src)); }
+        void Add(string prog, string port, string what, string src, int slot = -1, string tag = "") { var c = Com(port); if (c != "") list.Add(new(prog, c, what, src, slot, tag)); }
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -75,13 +75,13 @@ public static class AppConfigs
                 {
                     var model = x.GetValueOrDefault("IcomModel", "");
                     var prog = model != "" ? $"Win4IcomSuite ({model})" : "Win4IcomSuite";
-                    Add(prog, x.GetValueOrDefault("ComPort", ""), "to the radio", f);
+                    Add(prog, x.GetValueOrDefault("ComPort", ""), "to the radio", f, 0);
                     for (int i = 1; i <= 6; i++)
                     {
                         string n = i == 1 ? "" : i.ToString();
                         if (!string.Equals(x.GetValueOrDefault("AUXPresent" + n, ""), "True", StringComparison.OrdinalIgnoreCase)) continue;
                         var tag = x.GetValueOrDefault($"AuxCat{i}Tag", "");
-                        Add(prog, x.GetValueOrDefault("AUXComPort" + n, ""), tag != "" ? $"shares the radio (\u201C{tag}\u201D)" : $"shares the radio (AUX {i})", f);
+                        Add(prog, x.GetValueOrDefault("AUXComPort" + n, ""), tag != "" ? $"shares the radio (\u201C{tag}\u201D)" : $"shares the radio (AUX {i})", f, i, tag);
                     }
                 }
             }
@@ -102,7 +102,7 @@ public static class AppConfigs
                     if (line.StartsWith("RigType=", StringComparison.OrdinalIgnoreCase)) type = line[8..];
                     if (line.StartsWith("Port=", StringComparison.OrdinalIgnoreCase) && sect.StartsWith("RIG", StringComparison.OrdinalIgnoreCase)
                         && int.TryParse(line[5..], out int n) && n > 0)
-                        Add($"OmniRig Rig {sect[3..]}{(type != "" ? $" ({type})" : "")}", "COM" + n, "CAT for programs using OmniRig (e.g. Log4OM)", om);
+                        Add($"OmniRig Rig {sect[3..]}{(type != "" ? $" ({type})" : "")}", "COM" + n, "CAT for Log4OM etc.", om);
                 }
             }
         }

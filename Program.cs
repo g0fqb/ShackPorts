@@ -53,6 +53,15 @@ static class Program
             var a = new App(true);
             Form f;
             if (args[1] == "about") f = new AboutDialog();
+            else if (args[1] == "wiring")
+            {
+                var wp = new WiringPanel(a) { HideSerials = args.Length > 3 && args[3] == "noserial" };
+                wp.Rebuild();
+                using var pic = wp.Render();
+                pic.Save(args[2]);
+                a.ExitThread();
+                return;
+            }
             else if (args[1] == "main")
             {
                 var m = new MainForm(a) { StartPosition = FormStartPosition.Manual, Location = new Point(-5000, 0), ShowInTaskbar = false, Size = new Size(1700, 900) };

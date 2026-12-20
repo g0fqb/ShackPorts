@@ -136,10 +136,14 @@ public sealed class MainForm : Form
         var t4 = new TabPage("Audio – who is using what");
         t4.Controls.Add(audio);
 
+        var wiring = new WiringPanel(app);
+        var t5 = new TabPage("Wiring diagram");
+        t5.Controls.Add(wiring);
+
         var tabs = new TabControl { Dock = DockStyle.Fill };
         var t1 = new TabPage("Devices"); t1.Controls.Add(split); t1.Controls.Add(fb);
         var t2 = new TabPage("Plug / unplug history"); t2.Controls.Add(history);
-        tabs.TabPages.Add(t1); tabs.TabPages.Add(t4); tabs.TabPages.Add(t3); tabs.TabPages.Add(t2);
+        tabs.TabPages.Add(t1); tabs.TabPages.Add(t5); tabs.TabPages.Add(t4); tabs.TabPages.Add(t3); tabs.TabPages.Add(t2);
 
         Controls.Add(tabs);
         Controls.Add(ts);

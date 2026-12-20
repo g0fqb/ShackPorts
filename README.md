@@ -7,6 +7,12 @@ COM ports and "USB Audio CODEC" devices. It tells you which COM port and which s
 belongs to which radio, warns you when something changes, and helps put it right when a
 driver goes wrong.
 
+![Wiring diagram](docs/wiring.png)
+
+*The Wiring tab: how each radio is reached, read from the programs' own settings. Amber marks the
+things to check: here a logging program is set to the wrong end of a virtual pair, and two programs
+are set to talk to the radio directly instead of going through Win4IcomSuite.*
+
 ![Devices tab](docs/devices.png)
 
 ## What it does
@@ -35,6 +41,11 @@ driver goes wrong.
   - reads your JTDX, WSJT-X and JS8Call setups (including extra copies started with
     `--rig-name`), shows which device each one uses, and warns you if one points at a device
     that is no longer there.
+- **Wiring diagram.** One picture of the whole chain for each radio: the radio's USB port,
+  the program that talks to it (e.g. Win4IcomSuite), each Aux/CAT port it shares and its tag,
+  the virtual COM pair, and the program at the far end. The radio's audio is shown too.
+  Mistakes are drawn in amber: a program on the wrong end of a pair, a pair end nobody
+  uses, or a program bypassing the hub program. **Save picture...** keeps a copy for your notes.
 - **Knows what your programs are set to.** ShackPorts reads the saved settings of
   Win4IcomSuite, OmniRig, Log4OM, flrig, JTDX, WSJT-X and JS8Call, and shows next to each
   COM port which programs are set to use it. It warns you when:
