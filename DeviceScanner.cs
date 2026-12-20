@@ -274,7 +274,8 @@ public sealed class DeviceScanner
     /// <summary>Is this a device the shack cares about (COM ports, audio, programming / SDR / DFU gadgets)?</summary>
     /// <summary>An Icom radio's I/Q stream port (IC-7610 / IC-9700 style): a raw USB 3 device, not a COM port.</summary>
     public static bool IsIcomIq(DevInfo d) =>
-        d.InstanceId.Contains("VID_0C26", StringComparison.OrdinalIgnoreCase) && d.Name.Contains("I/Q", StringComparison.OrdinalIgnoreCase);
+        d.InstanceId.Contains("VID_0C26", StringComparison.OrdinalIgnoreCase)
+        && (d.Name.Contains("I/Q", StringComparison.OrdinalIgnoreCase) || d.Name.Contains("FIFO Bridge", StringComparison.OrdinalIgnoreCase)); // with or without Icom's driver
 
     public static bool IsRigDevice(DevInfo d)
     {
