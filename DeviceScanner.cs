@@ -248,6 +248,7 @@ public sealed class DeviceScanner
         if (c.Equals("Ports", StringComparison.OrdinalIgnoreCase))
             return d.InstanceId.StartsWith("BTHENUM", StringComparison.OrdinalIgnoreCase) ? "Bluetooth COM" : "COM port";
         if (d.InstanceId.StartsWith(@"COM0COM\PORT", StringComparison.OrdinalIgnoreCase)) return "Virtual COM";
+        if (IsIcomIq(d)) return "I/Q output";
         if (d.IsAudioInput) return "Audio input";
         if (d.IsAudioOutput) return "Audio output";
         if (c.Equals("Modem", StringComparison.OrdinalIgnoreCase)) return "Modem";
@@ -271,8 +272,13 @@ public sealed class DeviceScanner
     };
 
     /// <summary>Is this a device the shack cares about (COM ports, audio, programming / SDR / DFU gadgets)?</summary>
+    /// <summary>An Icom radio's I/Q stream port (IC-7610 / IC-9700 style): a raw USB 3 device, not a COM port.</summary>
+    public static bool IsIcomIq(DevInfo d) =>
+        d.InstanceId.Contains("VID_0C26", StringComparison.OrdinalIgnoreCase) && d.Name.Contains("I/Q", StringComparison.OrdinalIgnoreCase);
+
     public static bool IsRigDevice(DevInfo d)
     {
+        if (IsIcomIq(d)) return true;
         bool usbRoot = d.InstanceId.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase) && !d.InstanceId.Contains("&MI_");
         bool usbAny = d.InstanceId.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase);
         if (AlwaysClasses.Contains(d.Class)) return true;

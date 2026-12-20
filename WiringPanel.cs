@@ -224,6 +224,21 @@ sealed class WiringPanel : UserControl
                 }
             }
 
+            // I/Q stream port (Icom USB 3): no COM port; used by SDR programs through Icom's own driver
+            foreach (var iq in devs.Where(r => r.Box == g.Key && r.Kind == "I/Q output"))
+            {
+                var qn = Add(1, row, "I/Q output", "USB 3 \u2013 not a COM port", AudioC);
+                qn.Muted = !iq.Present;
+                edges.Add(new(radio, qn, "USB 3", false, false));
+                var model = new string(g.Key.Where(char.IsDigit).ToArray());
+                var hdsdr = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "HDSDR");
+                bool ext = model != "" && Directory.Exists(hdsdr) && Directory.GetFiles(hdsdr, $"ExtIO_IC{model}*.dll").Length > 0;
+                var pn = Add(5, row, ext ? "HDSDR" : "SDR programs", ext ? $"via Icom\u2019s ExtIO_IC{model} plug-in" : "via Icom\u2019s I/Q driver", Prog);
+                pn.Wide = true;
+                edges.Add(new(qn, pn, "I/Q \u2192", false, false));
+                row++;
+            }
+
             lane.Rows = Math.Max(row, 1);
             for (int i = first; i < nodes.Count; i++) Place(nodes[i], lane);
             radio.Box = new Rectangle(Lx, lane.Top + LaneHead + (lane.Rows * RowH - NodeH) / 2, NodeW, NodeH);

@@ -232,6 +232,17 @@ public sealed class App : ApplicationContext
             r.Box = box;
             r.Role = AutoRole(d);
         }
+        // the I/Q port sits on its own USB 3 connection, so it is matched to its radio by serial number
+        // (I/Q device serial 13002094 = COM port serial IC-7610_13002094_A)
+        if (!r.UserLabelled && d.Kind == "I/Q output")
+        {
+            r.Role = "I/Q output (USB 3 \u2013 not a COM port)";
+            if (d.Serial != "")
+            {
+                var radio = Store.Data.Devices.Values.FirstOrDefault(o => o.Box != "" && o.Serial.Contains("_" + d.Serial + "_", StringComparison.OrdinalIgnoreCase));
+                if (radio != null) r.Box = radio.Box;
+            }
+        }
         return r;
     }
 
