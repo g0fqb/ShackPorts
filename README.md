@@ -1,0 +1,97 @@
+# ShackPorts
+
+**What is plugged in where - for the radio shack.**
+
+A small Windows tray app for anyone with a radio, a few USB leads and a growing pile of
+COM ports and "USB Audio CODEC" devices. It tells you which COM port and which sound device
+belongs to which radio, warns you when something changes, and helps put it right when a
+driver goes wrong.
+
+![Devices tab](docs/devices.png)
+
+## What it does
+
+- **Knows your radios.** Radios that report their model and serial over USB (Icom, for
+  example) are recognised automatically. Each radio's COM ports and its audio are grouped
+  under its name, so "COM8" becomes "IC-7610 - CAT / CI-V" and "2- USB Audio CODEC" becomes
+  "IC-9700 - RX audio".
+- **Your own labels and notes.** Name anything else yourself: rotator, TNC, programming
+  cable. The labels stay with the device, even when Windows renumbers it.
+- **Pop-up when something is plugged in or removed.** It shows what the device is, which COM
+  port or sound device it got, and warns you if the driver failed to start.
+- **"COM port lost" warning.** If a device that used to be a COM port is now on a different
+  driver (for example after a firmware tool installed a generic USB driver), ShackPorts tells
+  you which COM number disappeared. It also offers to put the old driver back.
+- **Fix it panel.** Plain-English help for driver errors, and a list of the drivers Windows
+  already has for the device, with the right one marked. This covers common
+  problems such as old Prolific PL2303 cables that stop working on Windows 11.
+- **Virtual COM port pairs, made easy.** A friendly front end for com0com: create, renumber,
+  label and remove pairs (for example Win4IcomSuite on one end and JTDX or Log4OM on the other)
+  without the command line.
+- **Audio - who is using what.** Every sound device, the programs sending to it or
+  recording from it, and a live level bar. It also:
+  - warns you if a radio is the Windows default output, because system sounds or a
+    video call could then be transmitted. One click moves the default to another device;
+  - reads your JTDX, WSJT-X and JS8Call setups (including extra copies started with
+    `--rig-name`), shows which device each one uses, and warns you if one points at a device
+    that is no longer there.
+- **History and export.** A plug / unplug log and a CSV export of everything you have labelled.
+
+![Audio tab](docs/audio.png)
+
+![Virtual COM port pairs](docs/com0com.png)
+
+## Download and run
+
+1. Download **ShackPorts.exe** from the [latest release](../../releases/latest).
+2. Put it anywhere you like (for example `Documents\ShackPorts`) and run it. Nothing to install.
+3. Windows may show **"Windows protected your PC"** because the program is not code-signed.
+   Click **More info -> Run anyway**.
+
+ShackPorts lives by the clock (the system tray). On first run it sets itself to start with
+Windows, quietly in the tray. Untick **Start with Windows** in its tray menu if you'd rather
+it didn't.
+
+**Needs:** Windows 10 or 11, 64-bit. No .NET install needed; it is all in the one file.
+**Optional:** [com0com](https://sourceforge.net/projects/com0com/files/com0com/3.0.0.0/)
+for virtual COM port pairs. Take the signed 3.0.0.0 download.
+
+## Is it safe to leave running with my radios?
+
+- It **never opens your COM ports**, so it cannot key a radio or upset Win4IcomSuite,
+  JTDX or anything else that is using them.
+- It only reads what Windows already knows about your devices. Anything that changes a driver
+  or a com0com pair happens only when you click it, and Windows asks for administrator
+  permission first.
+- Changing the Windows default sound device also only happens when you click it.
+- Your labels and history are kept in `%APPDATA%\ShackPorts\devices.json`. Nothing is sent
+  anywhere.
+
+## Status
+
+Early days. It has been used in one shack so far (IC-7610, IC-9700, a rotator, com0com pairs,
+VB-Audio cables). Reports and suggestions are welcome: please open an
+[issue](../../issues), especially for radios or cables it does not recognise yet.
+
+## Building from source
+
+Install the [.NET 9 SDK](https://dotnet.microsoft.com/download), then:
+
+```
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
+```
+
+## Credits
+
+- Written by Pete Watts, G0FQB - [g0fqb.org](https://g0fqb.org). Built with
+  [Claude](https://claude.ai) by Anthropic.
+- Virtual COM ports use [com0com](https://sourceforge.net/projects/com0com/) by Vyacheslav
+  Frolov. ShackPorts drives its setup program; it contains none of its code.
+- The Prolific PL2303 advice points to the
+  [PL2303 Legacy Updater](https://github.com/johnstevenson/pl2303-legacy) by John Stevenson.
+- Not affiliated with Icom, Silicon Labs, Prolific, FTDI, VB-Audio or the authors of JTDX,
+  WSJT-X or JS8Call. Product names belong to their owners.
+
+## Licence
+
+MIT - see [LICENSE](LICENSE).

@@ -1,0 +1,138 @@
+namespace ShackPorts;
+
+static class Program
+{
+    [STAThread]
+    static void Main(string[] args)
+    {
+        // Elevated helper: ShackPorts.exe --install-driver <instanceId> <infPath> <version>
+        if (args.Length == 4 && args[0] == "--install-driver")
+        {
+            ApplicationConfiguration.Initialize();
+            var (ok, msg) = DriverStore.Install(args[1], args[2], args[3]);
+            MessageBox.Show(msg, "ShackPorts", MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            Environment.Exit(ok ? 0 : 1);
+        }
+
+        // Diagnostic: ShackPorts.exe --list-drivers <outFile> <instanceId>...
+        if (args.Length >= 3 && args[0] == "--list-drivers")
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"SP_DRVINFO_DATA_V2 size = {System.Runtime.InteropServices.Marshal.SizeOf(typeof(DriverStore).GetNestedType("SP_DRVINFO_DATA_V2", System.Reflection.BindingFlags.NonPublic)!)}");
+            foreach (var devId in args.Skip(2))
+            {
+                var d = new DeviceScanner().Get(devId);
+                sb.AppendLine($"== {devId}  present={d?.Present} inf={d?.DriverInf} ver={d?.DriverVersion} problem={d?.Problem}");
+                foreach (var c in DriverStore.Compatible(devId, d?.DriverInf ?? "", d?.DriverVersion ?? ""))
+                    sb.AppendLine($"   {(c.InUse ? "*" : " ")} {c.Version,-14} {c.Date:yyyy-MM-dd} {c.Provider,-30} {c.Description,-45} {c.InfPath}");
+            }
+            File.WriteAllText(args[1], sb.ToString());
+            return;
+        }
+
+        // Diagnostic: ShackPorts.exe --preview-fix <png> <instanceId>  (renders the Fix-it window to a file)
+        if (args.Length == 3 && args[0] == "--preview-fix")
+        {
+            ApplicationConfiguration.Initialize();
+            var a = new App(true);
+            var f = new FixDialog(a, args[2].ToUpperInvariant());
+            f.Show();
+            for (int i = 0; i < 20; i++) { Application.DoEvents(); Thread.Sleep(50); }
+            using var bmp = new Bitmap(f.Width, f.Height);
+            f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
+            bmp.Save(args[1]);
+            f.Close();
+            a.ExitThread();
+            return;
+        }
+
+        // Diagnostic renders: --preview about|zadig|lost <png> [instanceId]
+        if (args.Length >= 3 && args[0] == "--preview")
+        {
+            ApplicationConfiguration.Initialize();
+            var a = new App(true);
+            Form f;
+            if (args[1] == "about") f = new AboutDialog();
+            else if (args[1] == "audio")
+            {
+                f = new Form { Size = new Size(1500, 900), StartPosition = FormStartPosition.Manual, Location = new Point(0, 0) };
+                f.Controls.Add(new AudioPanel(a));
+            }
+            else
+            {
+                // simulate: this COM port has just been switched to a Zadig driver
+                var real = a.Store.Data.Devices[args[3].ToUpperInvariant()];
+                var fake = System.Text.Json.JsonSerializer.Deserialize<DeviceRecord>(System.Text.Json.JsonSerializer.Serialize(real))!;
+                fake.Kind = "USB (WinUSB/libusb)"; fake.Driver = "libwdi"; fake.DriverVersion = "6.1.7600.16385";
+                var p = new Popup(a, true, "COM port lost");
+                p.AddItems(new[] { new PopupItem(fake, a.Live(real.InstanceId)!, false, null) });
+                f = p;
+            }
+            f.Show();
+            for (int i = 0; i < 40; i++) { Application.DoEvents(); Thread.Sleep(50); }
+            using var bmp = new Bitmap(f.Width, f.Height);
+            f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
+            bmp.Save(args[2]);
+            f.Close();
+            a.ExitThread();
+            return;
+        }
+
+        // Diagnostic: re-apply the CURRENT defaults (changes nothing) to prove the set-default call works.
+        if (args.Length == 2 && args[0] == "--audio-default-selftest")
+        {
+            using var snap = AudioSnapshot.Take();
+            var sb = new System.Text.StringBuilder();
+            foreach (var e in snap.Endpoints.Where(e => e.IsDefault || e.IsDefaultComms))
+            {
+                // each role is re-applied ONLY to the device that already holds it, so nothing changes
+                string everyday = e.IsDefault ? (AudioDefaults.Set(e.Id, false, out var e1) ? "ok" : "FAILED " + e1) : "-";
+                string calls = e.IsDefaultComms ? (AudioDefaults.Set(e.Id, true, out var e2) ? "ok" : "FAILED " + e2) : "-";
+                sb.AppendLine($"{(e.IsCapture ? "input " : "output")} {e.Id}  everyday:{everyday}  calls:{calls}");
+            }
+            File.WriteAllText(args[1], sb.ToString());
+            return;
+        }
+
+        // Diagnostic: measure each radio's RX audio (listens only, shared mode)
+        if (args.Length == 2 && args[0] == "--probe-rx")
+        {
+            var sb = new System.Text.StringBuilder();
+            using var snap = AudioSnapshot.Take();
+            foreach (var e in snap.Endpoints.Where(e => e.IsCapture))
+            {
+                var name = new DeviceScanner().Get(e.InstanceId)?.Name ?? e.Id;
+                if (!name.Contains("CODEC")) continue;
+                var r = AudioProbe.Measure(e.Id, 2000);
+                sb.AppendLine($"{name,-36} ok={r.Ok} peak={r.PeakDb,7:F1} dBFS rms={r.RmsDb,7:F1} dBFS allZero={r.AllZero} frames={r.Frames} {r.Error}");
+            }
+            File.WriteAllText(args[1], sb.ToString());
+            return;
+        }
+
+        if (args.Length >= 2 && args[0] == "--cmdline-selftest")
+        {
+            var me = AudioSnapshot.CommandLine((uint)Environment.ProcessId);
+            File.WriteAllText(args[1], $"own command line: {me}\nrig from it: [{AudioSnapshot.RigName(me)}]\n" +
+                $"parse tests: [{AudioSnapshot.RigName("jtdx.exe --rig-name=ic9700")}] [{AudioSnapshot.RigName("wsjtx.exe -r \"IC 7610\"")}] [{AudioSnapshot.RigName("jtdx.exe")}]\n");
+            return;
+        }
+
+        if (args.Length == 2 && args[0] == "--make-ico") { Logo.WriteIco(args[1]); return; }
+
+        bool hidden = args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
+        using var mutex = new Mutex(true, @"Local\ShackPorts.SingleInstance", out bool first);
+        using var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\ShackPorts.Show");
+        if (!first)
+        {
+            // already running: ask that copy to bring its window forward, then leave
+            if (!hidden) showSignal.Set();
+            return;
+        }
+        ApplicationConfiguration.Initialize();
+        var app = new App(hidden);
+        var ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+        ThreadPool.RegisterWaitForSingleObject(showSignal, (_, _) => ui.Post(_ => app.ShowMain(), null), null, Timeout.Infinite, false);
+        Application.Run(app);
+    }
+}
