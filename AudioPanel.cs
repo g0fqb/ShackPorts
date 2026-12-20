@@ -149,9 +149,14 @@ public sealed class AudioPanel : UserControl
             string state = ep.IsDefault ? "Windows default" + (ep.IsDefaultComms ? " + calls" : "") : ep.IsDefaultComms ? "Default for calls" : "";
             string note = "";
             bool warn = false;
-            if (IsRadio(rec) && !ep.IsCapture && (ep.IsDefault || ep.IsDefaultComms))
+            if (IsRadio(rec) && !ep.IsCapture && ep.IsDefault)
             {
-                note = "\u26A0 Windows sounds and other programs' audio will go to this radio and may be transmitted. Click Fix… to send them to another device.";
+                note = "\u26A0 This radio is the Windows default output: system sounds, music and most programs' audio go to it and may be transmitted. Click Fix… to send them to another device.";
+                warn = true;
+            }
+            else if (IsRadio(rec) && !ep.IsCapture && ep.IsDefaultComms)
+            {
+                note = "\u26A0 Windows sends CALL audio here (Teams, Zoom, WhatsApp, browser calls). System sounds are not affected. A call could be heard on air if the radio is keyed. Click Fix… to send call audio to your speakers instead.";
                 warn = true;
             }
             else if (IsRadio(rec) && ep.IsCapture && (ep.IsDefault || ep.IsDefaultComms))

@@ -124,6 +124,14 @@ static class Program
             return;
         }
 
+        if (args.Length == 2 && args[0] == "--list-audio")   // read-only
+        {
+            using var snap = AudioSnapshot.Take();
+            var sc = new DeviceScanner();
+            File.WriteAllLines(args[1], snap.Endpoints.Select(e => $"{(e.IsCapture ? "in " : "out")} everyday={(e.IsDefault ? "YES" : "-  ")} calls={(e.IsDefaultComms ? "YES" : "-  ")}  {sc.Get(e.InstanceId)?.Name ?? e.Id}"));
+            return;
+        }
+
         if (args.Length == 2 && args[0] == "--make-ico") { Logo.WriteIco(args[1]); return; }
 
         bool hidden = args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
