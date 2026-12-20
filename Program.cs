@@ -118,6 +118,12 @@ static class Program
             return;
         }
 
+        if (args.Length == 2 && args[0] == "--list-port-uses")
+        {
+            File.WriteAllLines(args[1], AppConfigs.PortUses().OrderBy(u => u.Com.Length).ThenBy(u => u.Com).Select(u => $"{u.Com,-6} {u.Program,-30} {u.What,-45} {u.Source}"));
+            return;
+        }
+
         if (args.Length == 2 && args[0] == "--make-ico") { Logo.WriteIco(args[1]); return; }
 
         bool hidden = args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));

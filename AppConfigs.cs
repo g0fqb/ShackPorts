@@ -3,7 +3,11 @@ using System.Text.RegularExpressions;
 namespace ShackPorts;
 
 /// <summary>One saved setup of a digital-modes program (JTDX, WSJT-X, JS8Call), read from its .ini. Read-only.</summary>
-public sealed record ProgramSetup(string Program, string InName, string OutName, string CatPort, string Rig, string IniPath);
+public sealed record ProgramSetup(string Program, string InName, string OutName, string CatPort, string Rig, string IniPath,
+    string PttMethod = "", string PttPort = "");
+
+/// <summary>A program's saved settings name this COM port. What = what it uses it for.</summary>
+public sealed record PortUse(string Program, string Com, string What, string Source);
 
 public static class AppConfigs
 {
@@ -27,12 +31,149 @@ public static class AppConfigs
                         if (line.StartsWith(key + "=", StringComparison.Ordinal)) return line[(key.Length + 1)..].Trim();
                     return "";
                 }
-                list.Add(new(name, Get("SoundInName"), Get("SoundOutName"), Get("CATSerialPort"), Get("Rig"), ini));
+                list.Add(new(name, Get("SoundInName"), Get("SoundOutName"), Get("CATSerialPort"), Get("Rig"), ini,
+                    Get("PTTMethod"), Get("PTTport")));
             }
         }
         catch { }
         return list.OrderBy(p => p.Program).ToList();
     }
+
+    static readonly Regex ComRx = new(@"^COM(\d+)$", RegexOptions.IgnoreCase);
+    static string Com(string v) { var m = ComRx.Match(v.Trim()); return m.Success ? "COM" + int.Parse(m.Groups[1].Value) : ""; }
+
+    /// <summary>Every COM port named in the saved settings of the radio programs ShackPorts knows. Read-only.</summary>
+    public static List<PortUse> PortUses()
+    {
+        var list = new List<PortUse>();
+        void Add(string prog, string port, string what, string src) { var c = Com(port); if (c != "") list.Add(new(prog, c, what, src)); }
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+        // JTDX / WSJT-X / JS8Call
+        foreach (var p in Load())
+        {
+            if (!p.Rig.Equals("None", StringComparison.OrdinalIgnoreCase) && p.Rig != "")   // Rig=None: the CAT port is not used
+                Add(p.Program, p.CatPort, "CAT (rig control)", p.IniPath);
+            // the PTT port only matters when PTT is keyed by DTR or RTS
+            if (Regex.IsMatch(p.PttMethod, "DTR|RTS")) Add(p.Program, p.PttPort, "PTT (DTR/RTS)", p.IniPath);
+        }
+
+        // Win4IcomSuite: one settings file per install; newest per radio model
+        try
+        {
+            var w4 = Path.Combine(local, "VA2FSQ");
+            if (Directory.Exists(w4))
+            {
+                var files = Directory.GetFiles(w4, "user.config", SearchOption.AllDirectories)
+                    .Where(f => f.Contains("Win4IcomSuite", StringComparison.OrdinalIgnoreCase))
+                    .Select(f => (f, x: ReadDotNetSettings(f), t: File.GetLastWriteTime(f)))
+                    .GroupBy(v => v.x.GetValueOrDefault("IcomModel", ""))
+                    .Select(g => g.OrderByDescending(v => v.t).First());
+                foreach (var (f, x, _) in files)
+                {
+                    var model = x.GetValueOrDefault("IcomModel", "");
+                    var prog = model != "" ? $"Win4IcomSuite ({model})" : "Win4IcomSuite";
+                    Add(prog, x.GetValueOrDefault("ComPort", ""), "to the radio", f);
+                    for (int i = 1; i <= 6; i++)
+                    {
+                        string n = i == 1 ? "" : i.ToString();
+                        if (!string.Equals(x.GetValueOrDefault("AUXPresent" + n, ""), "True", StringComparison.OrdinalIgnoreCase)) continue;
+                        var tag = x.GetValueOrDefault($"AuxCat{i}Tag", "");
+                        Add(prog, x.GetValueOrDefault("AUXComPort" + n, ""), tag != "" ? $"shares the radio (\u201C{tag}\u201D)" : $"shares the radio (AUX {i})", f);
+                    }
+                }
+            }
+        }
+        catch { }
+
+        // OmniRig (used by Log4OM and others): [RIGn] Port=N means COMN
+        try
+        {
+            var om = Path.Combine(roaming, "Afreet", "Products", "OmniRig", "OmniRig.ini");
+            if (File.Exists(om))
+            {
+                string sect = "", type = "";
+                foreach (var raw in File.ReadLines(om))
+                {
+                    var line = raw.Trim();
+                    if (line.StartsWith('[')) { sect = line.Trim('[', ']'); type = ""; continue; }
+                    if (line.StartsWith("RigType=", StringComparison.OrdinalIgnoreCase)) type = line[8..];
+                    if (line.StartsWith("Port=", StringComparison.OrdinalIgnoreCase) && sect.StartsWith("RIG", StringComparison.OrdinalIgnoreCase)
+                        && int.TryParse(line[5..], out int n) && n > 0)
+                        Add($"OmniRig Rig {sect[3..]}{(type != "" ? $" ({type})" : "")}", "COM" + n, "CAT for programs using OmniRig (e.g. Log4OM)", om);
+                }
+            }
+        }
+        catch { }
+
+        // Log4OM 2: COM ports saved in its CAT / keyer settings (any profile)
+        try
+        {
+            var l4 = Path.Combine(roaming, "Log4OM2", "user", "config.json");
+            if (File.Exists(l4))
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(l4));
+                void Walk(System.Text.Json.JsonElement e)
+                {
+                    if (e.ValueKind == System.Text.Json.JsonValueKind.Object)
+                        foreach (var prop in e.EnumerateObject())
+                        {
+                            if (prop.Value.ValueKind == System.Text.Json.JsonValueKind.String && prop.Name.Contains("ComPort", StringComparison.OrdinalIgnoreCase)
+                                || prop.Value.ValueKind == System.Text.Json.JsonValueKind.String && prop.Name.Equals("COMPTTPort", StringComparison.OrdinalIgnoreCase))
+                                Add("Log4OM", prop.Value.GetString() ?? "", prop.Name.Contains("PTT", StringComparison.OrdinalIgnoreCase) ? "PTT (saved in a profile)"
+                                    : prop.Name.Contains("Key", StringComparison.OrdinalIgnoreCase) ? "CW keying (saved in a profile)" : "CAT (saved in a profile)", l4);
+                            else Walk(prop.Value);
+                        }
+                    else if (e.ValueKind == System.Text.Json.JsonValueKind.Array)
+                        foreach (var item in e.EnumerateArray()) Walk(item);
+                }
+                Walk(doc.RootElement);
+            }
+        }
+        catch { }
+
+        // flrig: flrig.prefs names the radio, <radio>.prefs holds its ports
+        try
+        {
+            var fd = Path.Combine(home, "flrig.files");
+            var main = Path.Combine(fd, "flrig.prefs");
+            if (File.Exists(main))
+            {
+                var xcvr = File.ReadLines(main).FirstOrDefault(l => l.StartsWith("xcvr_name:"))?[10..].Trim() ?? "";
+                var rp = Path.Combine(fd, xcvr + ".prefs");
+                if (xcvr != "" && File.Exists(rp))
+                    foreach (var l in File.ReadLines(rp))
+                    {
+                        var kv = l.Split(':', 2);
+                        if (kv.Length < 2) continue;
+                        var what = kv[0] switch { "xcvr_serial_port" => "to the radio", "aux_serial_port" => "aux port", "sep_serial_port" => "separate PTT port", _ => "" };
+                        if (what != "") Add($"flrig ({xcvr})", kv[1].Trim(), what, rp);
+                    }
+            }
+        }
+        catch { }
+
+        return list.DistinctBy(u => (u.Program, u.Com, u.What)).ToList();
+    }
+
+    /// <summary>The setting="value" pairs of a .NET user.config file.</summary>
+    static Dictionary<string, string> ReadDotNetSettings(string path)
+    {
+        var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var x = System.Xml.Linq.XDocument.Load(path);
+            foreach (var st in x.Descendants("setting"))
+                d[(string?)st.Attribute("name") ?? ""] = st.Element("value")?.Value ?? "";
+        }
+        catch { }
+        return d;
+    }
+
+    /// <summary>Program family, so "JTDX - ic9700" and "JTDX - ic7610" count as one program.</summary>
+    public static string Family(string program) => Regex.Replace(program, @"( - .*| \(.*| Rig \d.*)$", "");
 
     /// <summary>Audio names compared loosely: case, spacing.</summary>
     public static bool Same(string a, string b) => Norm(a) == Norm(b);

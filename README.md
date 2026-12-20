@@ -35,6 +35,13 @@ driver goes wrong.
   - reads your JTDX, WSJT-X and JS8Call setups (including extra copies started with
     `--rig-name`), shows which device each one uses, and warns you if one points at a device
     that is no longer there.
+- **Knows what your programs are set to.** ShackPorts reads the saved settings of
+  Win4IcomSuite, OmniRig, Log4OM, flrig, JTDX, WSJT-X and JS8Call, and shows next to each
+  COM port which programs are set to use it. It warns you when:
+  - two different programs are set to the same COM port (only one can have it open at a time);
+  - one end of a virtual COM pair has no program set to use it. That usually means the other
+    program is pointing at the wrong port.
+  It only reads these settings and never changes them.
 - **History and export.** A plug / unplug log and a CSV export of everything you have labelled.
 
 ![Audio tab](docs/audio.png)
@@ -68,6 +75,9 @@ for virtual COM port pairs. Take the signed 3.0.0.0 download.
   anywhere.
 
 ## Status
+
+MSHV, fldigi and VarAC settings are not read yet: if you use them, an example of their settings
+file in an issue would help.
 
 Early days. It has been used in one shack so far (IC-7610, IC-9700, a rotator, com0com pairs,
 VB-Audio cables). Reports and suggestions are welcome: please open an

@@ -63,6 +63,7 @@ public sealed class MainForm : Form
         AddCol(grid, "on", "", 26);
         AddCol(grid, "role", "Used for", 0);
         AddCol(grid, "addr", "Port / audio device (name programs show)", 0);
+        AddCol(grid, "setin", "Programs set to use it", 0);
         AddCol(grid, "kind", "Type", 0);
         AddCol(grid, "name", "Hardware", 0);
         AddCol(grid, "driver", "Driver", 0);
@@ -104,6 +105,7 @@ public sealed class MainForm : Form
         AddCol(pairs, "b", "End 2", 0);
         AddCol(pairs, "box", "Radio", 0);
         AddCol(pairs, "use", "Used by", 0);
+        AddCol(pairs, "progs", "Programs set to use each end (from their settings)", 0);
         AddCol(pairs, "notes", "Notes", -1);
         pairs.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) ChangePair(); };
         var pts = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 2, 6, 2) };
@@ -215,9 +217,19 @@ public sealed class MainForm : Form
         DriverActions.RemoveDevice(r.InstanceId, this);
     }
 
+    List<PortUse> portUses = new();
+
+    List<PortUse> UsesOf(string com) => com == "" ? new() : portUses.Where(u => u.Com.Equals(com, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    /// <summary>More than one different program set to open the same COM port.</summary>
+    static bool Clash(List<PortUse> uses) => uses.Select(u => AppConfigs.Family(u.Program)).Distinct().Count() > 1;
+
+    static string ProgList(List<PortUse> uses) => string.Join(", ", uses.Select(u => u.Program).Distinct());
+
     public void RefreshAll()
     {
         if (IsDisposed) return;
+        portUses = AppConfigs.PortUses();
         string? selId = Selected()?.InstanceId;
         string q = search.Text.Trim();
         var rows = app.Store.Data.Devices.Values
@@ -256,12 +268,15 @@ public sealed class MainForm : Form
             var used = r.Present ? (r.Role != "" ? r.Role : (r.Box == "" ? "" : r.Kind)) : r.Display;
             var addr = r.Address != "" ? r.Address : r.LastName;
             if (r.Kind == "Virtual COM") addr = r.LastName.Replace("com0com virtual COM pair ", "") + "   (virtual COM pair)";
-            int i = grid.Rows.Add(r.Present ? "●" : "", used, addr, r.Kind, hw, driver,
+            var uses = r.Kind.Contains("COM") ? UsesOf(r.LastCom) : new();
+            var setin = (Clash(uses) ? "\u26A0 " : "") + ProgList(uses);
+            int i = grid.Rows.Add(r.Present ? "●" : "", used, addr, setin, r.Kind, hw, driver,
                 Fmt(r.LastConnected), r.Notes.Replace("\r\n", "  ").Replace('\n', ' '));
             var row = grid.Rows[i];
             row.Tag = r.InstanceId;
             if (r.Present) row.Cells[0].Style.ForeColor = Color.FromArgb(16, 140, 16);
             else row.DefaultCellStyle.ForeColor = Color.Gray;
+            if (Clash(uses)) row.Cells["setin"].Style.ForeColor = Color.FromArgb(190, 100, 0);
             if (r.LostCom)
             {
                 row.DefaultCellStyle.BackColor = Color.FromArgb(255, 240, 210);
@@ -310,7 +325,15 @@ public sealed class MainForm : Form
             var ra = PairRec(p.Index, 'A');
             var rb = PairRec(p.Index, 'B');
             var notes = string.Join("  ", new[] { ra?.Notes, rb?.Notes }.Where(x => !string.IsNullOrEmpty(x)).Distinct());
-            int i = pairs.Rows.Add(p.Index, p.PortA, p.PortB, ra?.Box ?? "", ra?.Role ?? "", notes);
+            string End(string com)
+            {
+                var u = UsesOf(com);
+                return u.Count == 0 ? $"{com}: \u26A0 nothing" : $"{com}: {(Clash(u) ? "\u26A0 " : "")}{ProgList(u)}";
+            }
+            var ua = UsesOf(p.PortA); var ub = UsesOf(p.PortB);
+            bool pairWarn = ua.Count == 0 || ub.Count == 0 || Clash(ua) || Clash(ub);
+            int i = pairs.Rows.Add(p.Index, p.PortA, p.PortB, ra?.Box ?? "", ra?.Role ?? "", $"{End(p.PortA)}    \u2194    {End(p.PortB)}", notes);
+            if (pairWarn) pairs.Rows[i].Cells["progs"].Style.ForeColor = Color.FromArgb(190, 100, 0);
             pairs.Rows[i].Tag = p.Index;
             if (p.Index == sel) pairs.Rows[i].Selected = true;
         }
@@ -403,6 +426,16 @@ public sealed class MainForm : Form
         if (r.Serial != "") sb.AppendLine($"USB serial    : {r.Serial}");
         if (r.FirstSeen != null) sb.AppendLine($"First seen    : {r.FirstSeen:yyyy-MM-dd}");
         if (r.Notes != "") sb.AppendLine($"Notes         : {r.Notes.Replace("\n", "\n                ")}");
+        var setups = r.Kind.Contains("COM") ? UsesOf(r.LastCom) : new();
+        if (setups.Count > 0)
+        {
+            sb.AppendLine($"Set up in     : {string.Join("\r\n                ", setups.Select(u => $"{u.Program}  \u2013  {u.What}"))}");
+            if (Clash(setups))
+                sb.AppendLine($"                \u26A0 Only one program can have {r.LastCom} open at a time. Fine if you never run these together;" +
+                              "\r\n                  otherwise one of them will report the port as busy.");
+        }
+        else if (r.Kind == "Virtual COM")
+            sb.AppendLine("Set up in     : \u26A0 no program's saved settings use this end of the pair (of the programs ShackPorts can read)");
         if (d != null)
         {
             if (d.BusDesc != "") sb.AppendLine($"USB says      : {d.BusDesc}");
