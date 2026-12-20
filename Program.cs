@@ -53,6 +53,12 @@ static class Program
             var a = new App(true);
             Form f;
             if (args[1] == "about") f = new AboutDialog();
+            else if (args[1] == "main")
+            {
+                var m = new MainForm(a) { StartPosition = FormStartPosition.Manual, Location = new Point(-5000, 0), ShowInTaskbar = false, Size = new Size(1700, 900) };
+                m.RefreshAll();
+                f = m;
+            }
             else if (args[1] == "audio")
             {
                 f = new Form { Size = new Size(1500, 900), StartPosition = FormStartPosition.Manual, Location = new Point(0, 0) };

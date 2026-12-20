@@ -224,6 +224,15 @@ public sealed class MainForm : Form
     /// <summary>More than one different program set to open the same COM port.</summary>
     static bool Clash(List<PortUse> uses) => uses.Select(u => AppConfigs.Family(u.Program)).Distinct().Count() > 1;
 
+    /// <summary>Programs set to one of a radio's own USB COM ports although Win4IcomSuite looks after that radio
+    /// (in that kind of shack everything else should go through Win4IcomSuite's virtual ports).</summary>
+    List<PortUse> Bypassing(DeviceRecord r, List<PortUse> uses)
+    {
+        if (r.Kind != "COM port" || r.Box == "" || r.VidPid == "") return new();
+        bool hub = portUses.Any(u => AppConfigs.Family(u.Program) == "Win4IcomSuite" && u.Program.Contains(r.Box, StringComparison.OrdinalIgnoreCase));
+        return hub ? uses.Where(u => AppConfigs.Family(u.Program) != "Win4IcomSuite").ToList() : new();
+    }
+
     static string ProgList(List<PortUse> uses) => string.Join(", ", uses.Select(u => u.Program).Distinct());
 
     public void RefreshAll()
@@ -269,14 +278,15 @@ public sealed class MainForm : Form
             var addr = r.Address != "" ? r.Address : r.LastName;
             if (r.Kind == "Virtual COM") addr = r.LastName.Replace("com0com virtual COM pair ", "") + "   (virtual COM pair)";
             var uses = r.Kind.Contains("COM") ? UsesOf(r.LastCom) : new();
-            var setin = (Clash(uses) ? "\u26A0 " : "") + ProgList(uses);
+            var bypass = Bypassing(r, uses);
+            var setin = (Clash(uses) || bypass.Count > 0 ? "\u26A0 " : "") + ProgList(uses);
             int i = grid.Rows.Add(r.Present ? "●" : "", used, addr, setin, r.Kind, hw, driver,
                 Fmt(r.LastConnected), r.Notes.Replace("\r\n", "  ").Replace('\n', ' '));
             var row = grid.Rows[i];
             row.Tag = r.InstanceId;
             if (r.Present) row.Cells[0].Style.ForeColor = Color.FromArgb(16, 140, 16);
             else row.DefaultCellStyle.ForeColor = Color.Gray;
-            if (Clash(uses)) row.Cells["setin"].Style.ForeColor = Color.FromArgb(190, 100, 0);
+            if (Clash(uses) || bypass.Count > 0) row.Cells["setin"].Style.ForeColor = Color.FromArgb(190, 100, 0);
             if (r.LostCom)
             {
                 row.DefaultCellStyle.BackColor = Color.FromArgb(255, 240, 210);
@@ -430,7 +440,11 @@ public sealed class MainForm : Form
         if (setups.Count > 0)
         {
             sb.AppendLine($"Set up in     : {string.Join("\r\n                ", setups.Select(u => $"{u.Program}  \u2013  {u.What}"))}");
-            if (Clash(setups))
+            var byp = Bypassing(r, setups);
+            if (byp.Count > 0)
+                sb.AppendLine($"                \u26A0 {ProgList(byp)} {(byp.Select(u => u.Program).Distinct().Count() > 1 ? "are" : "is")} set to the radio's own port, not to one of Win4IcomSuite's" +
+                              "\r\n                  virtual ports. Fine for occasional use with Win4IcomSuite closed.");
+            else if (Clash(setups))
                 sb.AppendLine($"                \u26A0 Only one program can have {r.LastCom} open at a time. Fine if you never run these together;" +
                               "\r\n                  otherwise one of them will report the port as busy.");
         }
