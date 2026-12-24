@@ -38,7 +38,11 @@ are set to talk to the radio directly instead of going through Win4IcomSuite.*
   label and remove pairs (for example Win4IcomSuite on one end and JTDX or Log4OM on the other)
   without the command line.
 - **Audio - who is using what.** Every sound device, the programs sending to it or
-  recording from it, and a live level bar. It also:
+  recording from it, and a live level bar. While this tab is open ShackPorts listens to your
+  radios' receive audio so the bars work with no other program running; nothing is recorded or
+  transmitted, and it stops when you leave the tab. The audio is shared, so JTDX and WSJT-X keep
+  working; if a program that needs the device all to itself cannot open it, switch to another
+  tab. It also:
   - warns you if a radio is the Windows default output, because system sounds or a
     video call could then be transmitted. One click moves the default to another device;
   - reads your JTDX, WSJT-X and JS8Call setups (including extra copies started with

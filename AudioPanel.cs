@@ -8,6 +8,8 @@ public sealed class AudioPanel : UserControl
     readonly CheckBox radiosOnly;
     readonly System.Windows.Forms.Timer meterTimer = new() { Interval = 150 };
     readonly System.Windows.Forms.Timer listTimer = new() { Interval = 2000 };
+    /// <summary>One per radio RX device while this tab is showing, so its bar moves even with no digimode program running.</summary>
+    readonly Dictionary<string, AudioListener> listeners = new();
     AudioSnapshot? snap;
     string signature = "";
 
@@ -23,6 +25,7 @@ public sealed class AudioPanel : UserControl
         {
             Dock = DockStyle.Top, Height = 40, Padding = new Padding(10, 8, 10, 0),
             Text = "Each audio device with the programs using it right now. The bar shows the level: if it moves, audio is flowing. " +
+                   "ShackPorts listens to your radios while this tab is open, and never sends audio. " +
                    "Output = programs send audio to it (to a radio, speaker or cable); Input = programs record from it."
         };
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 32, Padding = new Padding(8, 4, 8, 0) };
@@ -68,8 +71,14 @@ public sealed class AudioPanel : UserControl
         Controls.Add(bar);
         Controls.Add(intro);
 
-        meterTimer.Tick += (_, _) => UpdateMeters();
-        listTimer.Tick += (_, _) => Refresh2();
+        meterTimer.Tick += (_, _) =>
+        {
+            // WinForms does not raise VisibleChanged here when the tab or window around this panel is hidden
+            // (only when it is shown again), so check for ourselves and let go of the radios.
+            if (!Visible) { Stop(); return; }
+            UpdateMeters();
+        };
+        listTimer.Tick += (_, _) => { Refresh2(); SyncListeners(true); };
         VisibleChanged += (_, _) => { if (Visible) Start(); else Stop(); };
     }
 
@@ -77,6 +86,7 @@ public sealed class AudioPanel : UserControl
     {
         signature = "";
         Refresh2();
+        SyncListeners(true);
         meterTimer.Start();
         listTimer.Start();
     }
@@ -85,6 +95,21 @@ public sealed class AudioPanel : UserControl
     {
         meterTimer.Stop();
         listTimer.Stop();
+        SyncListeners(false);
+    }
+
+    /// <summary>Listen to each connected radio's RX audio while the tab can be seen; let go otherwise.</summary>
+    void SyncListeners(bool showing)
+    {
+        if (FindForm() is { WindowState: FormWindowState.Minimized }) showing = false;
+        var want = new HashSet<string>();
+        if (showing && snap != null)
+            foreach (var e in snap.Endpoints)
+                if (e.IsCapture && IsRadio(app.Store.Data.Devices.GetValueOrDefault(e.InstanceId))) want.Add(e.Id);
+        foreach (var id in listeners.Keys.ToList())
+            if (!want.Contains(id) || !listeners[id].Ok) { listeners[id].Dispose(); listeners.Remove(id); }
+        foreach (var id in want)
+            if (!listeners.ContainsKey(id)) listeners[id] = new AudioListener(id);
     }
 
     bool IsRadio(DeviceRecord? r) => r != null && r.VidPid != "" && r.Box != "";
@@ -141,6 +166,9 @@ public sealed class AudioPanel : UserControl
                 wr.DefaultCellStyle.Font = new Font("Segoe UI Semibold", 9.5f);
             }
 
+        var everyday = snap.Endpoints.FirstOrDefault(e => !e.IsCapture && e.IsDefault);
+        string everydayName = everyday == null ? "" : app.Store.Data.Devices.GetValueOrDefault(everyday.InstanceId)?.LastName ?? "";
+
         foreach (var (ep, rec) in eps)
         {
             string winName = rec?.LastName ?? ep.Id;
@@ -156,7 +184,8 @@ public sealed class AudioPanel : UserControl
             }
             else if (IsRadio(rec) && !ep.IsCapture && ep.IsDefaultComms)
             {
-                note = "\u26A0 Windows sends CALL audio here (Teams, Zoom, WhatsApp, browser calls). System sounds are not affected. A call could be heard on air if the radio is keyed. Click Fix… to send call audio to your speakers instead.";
+                note = (everydayName != "" ? $"Your normal sound is fine: it goes to \u201C{everydayName}\u201D.  " : "") +
+                       "\u26A0 Windows has a separate setting for CALLS (Teams, Zoom, WhatsApp), and that one points at this radio, so a call could be heard on air if the radio is keyed. Click Fix… to send calls to your speakers too.";
                 warn = true;
             }
             else if (IsRadio(rec) && ep.IsCapture && (ep.IsDefault || ep.IsDefaultComms))
@@ -256,6 +285,7 @@ public sealed class AudioPanel : UserControl
 
     void UpdateMeters()
     {
+        foreach (var l in listeners.Values) l.Drain();
         foreach (DataGridViewRow r in grid.Rows)
         {
             float p = r.Tag switch { AudioEndpointInfo e => e.Peak(), AudioSessionInfo s => s.Peak(), _ => -1 };

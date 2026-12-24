@@ -143,7 +143,37 @@ static class Program
         {
             using var snap = AudioSnapshot.Take();
             var sc = new DeviceScanner();
-            File.WriteAllLines(args[1], snap.Endpoints.Select(e => $"{(e.IsCapture ? "in " : "out")} everyday={(e.IsDefault ? "YES" : "-  ")} calls={(e.IsDefaultComms ? "YES" : "-  ")}  {sc.Get(e.InstanceId)?.Name ?? e.Id}"));
+            File.WriteAllLines(args[1], snap.Endpoints.Select(e => $"{(e.IsCapture ? "in " : "out")} everyday={(e.IsDefault ? "YES" : "-  ")} calls={(e.IsDefaultComms ? "YES" : "-  ")}  {sc.Get(e.InstanceId)?.Name ?? e.Id}"
+                + string.Concat(e.Sessions.Where(x => !x.SystemSounds).Select(x => $"\n        {x.Program} pid={x.Pid} {(x.Active ? "active" : "idle")}"))));
+            return;
+        }
+
+        // Diagnostic: --listen-selftest <log>: is the Audio tab listening while shown / minimised / on another tab / hidden?
+        // Logs the stages; run --list-audio alongside to see who has the radio inputs open.
+        if (args.Length == 2 && args[0] == "--listen-selftest")
+        {
+            ApplicationConfiguration.Initialize();
+            var a = new App(true);
+            var f = new Form { Size = new Size(900, 500), StartPosition = FormStartPosition.Manual, Location = new Point(-5000, 0), ShowInTaskbar = false };
+            var tabs = new TabControl { Dock = DockStyle.Fill };
+            var t1 = new TabPage("Audio"); t1.Controls.Add(new AudioPanel(a));
+            tabs.TabPages.Add(t1); tabs.TabPages.Add(new TabPage("Other"));
+            f.Controls.Add(tabs);
+            void Stage(string name)
+            {
+                File.AppendAllText(args[1], $"{DateTime.Now:HH:mm:ss.fff} {name}\n");
+                var until = DateTime.UtcNow.AddSeconds(5);
+                while (DateTime.UtcNow < until) { Application.DoEvents(); Thread.Sleep(20); }
+            }
+            f.Show(); Stage("shown");
+            tabs.SelectedIndex = 1; Stage("other tab");
+            tabs.SelectedIndex = 0; Stage("shown again");
+            f.Hide(); Stage("hidden");
+            f.Show(); Stage("shown third time");
+            f.WindowState = FormWindowState.Minimized; Stage("minimised");
+            File.AppendAllText(args[1], $"{DateTime.Now:HH:mm:ss.fff} end\n");
+            f.Close();
+            a.ExitThread();
             return;
         }
 

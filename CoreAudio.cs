@@ -168,6 +168,7 @@ public sealed class AudioSnapshot : IDisposable
                         ctl.GetState(out int state);
                         if (state == 2) continue; // expired
                         ctl.GetProcessId(out uint pid);
+                        if (pid == (uint)Environment.ProcessId) continue; // our own level-bar listener
                         bool sys = ctl.IsSystemSoundsSession() == 0;
                         ep.Sessions.Add(new AudioSessionInfo
                         {
@@ -319,6 +320,72 @@ interface IAudioCaptureClient
 }
 
 public sealed record LevelReading(bool Ok, double PeakDb, double RmsDb, bool AllZero, int Frames, string Error);
+
+/// <summary>Keeps a capture device running (shared mode) so Windows' level meter works when no other program is
+/// recording from it. The audio itself is thrown away. Call Drain() regularly.</summary>
+public sealed class AudioListener : IDisposable
+{
+    object? devObj, acObj, ccObj;
+    bool started;
+    public bool Ok => started;
+
+    public AudioListener(string endpointId)
+    {
+        object? enObj = null;
+        IntPtr fmt = IntPtr.Zero;
+        try
+        {
+            enObj = new MMDeviceEnumeratorCom();
+            if (((IMMDeviceEnumerator)enObj).GetDevice(endpointId, out var dev) != 0) return;
+            devObj = dev;
+            var iid = new Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2");
+            if (dev.Activate(ref iid, 23, IntPtr.Zero, out acObj) != 0) return;
+            var ac = (IAudioClient)acObj;
+            if (ac.GetMixFormat(out fmt) != 0) return;
+            if (ac.Initialize(0 /*shared*/, 0, 10_000_000 /*1 s*/, 0, fmt, IntPtr.Zero) != 0) return;
+            var iidC = new Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317");
+            if (ac.GetService(ref iidC, out ccObj) != 0) return;
+            started = ac.Start() == 0;
+        }
+        catch { started = false; }
+        finally
+        {
+            if (fmt != IntPtr.Zero) Marshal.FreeCoTaskMem(fmt);
+            if (enObj != null) Marshal.ReleaseComObject(enObj);
+            if (!started) Dispose();
+        }
+    }
+
+    /// <summary>Discard what has been captured. If the device has gone, Ok becomes false.</summary>
+    public void Drain()
+    {
+        if (!started) return;
+        try
+        {
+            var cc = (IAudioCaptureClient)ccObj!;
+            while (true)
+            {
+                int hr = cc.GetNextPacketSize(out uint pk);
+                if (hr < 0) { Dispose(); return; }
+                if (pk == 0) return;
+                hr = cc.GetBuffer(out _, out uint frames, out _, out _, out _);
+                if (hr < 0) { Dispose(); return; }
+                if (hr != 0) return;
+                cc.ReleaseBuffer(frames);
+            }
+        }
+        catch { Dispose(); }
+    }
+
+    public void Dispose()
+    {
+        if (started) try { ((IAudioClient)acObj!).Stop(); } catch { }
+        started = false;
+        foreach (var o in new[] { ccObj, acObj, devObj })
+            try { if (o != null) Marshal.ReleaseComObject(o); } catch { }
+        ccObj = acObj = devObj = null;
+    }
+}
 
 public static class AudioProbe
 {
