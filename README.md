@@ -66,6 +66,8 @@ are set to talk to the radio directly instead of going through Win4IcomSuite.*
     program is pointing at the wrong port.
   It only reads these settings and never changes them.
 - **History and export.** A plug / unplug log and a CSV export of everything you have labelled.
+- **Tells you about new versions.** A bar at the top of the window and one note by the clock,
+  with a button to the download page. It never downloads or installs anything by itself.
 
 ![Program messages tab](docs/messages.png)
 
@@ -79,6 +81,9 @@ are set to talk to the radio directly instead of going through Win4IcomSuite.*
 2. Put it anywhere you like (for example `Documents\ShackPorts`) and run it. Nothing to install.
 3. Windows may show **"Windows protected your PC"** because the program is not code-signed.
    Click **More info -> Run anyway**.
+
+**To update:** right-click the tray icon, choose **Exit**, and replace the old `ShackPorts.exe`
+with the new one. Your device names are kept.
 
 ShackPorts lives by the clock (the system tray). On first run it sets itself to start with
 Windows, quietly in the tray. Untick **Start with Windows** in its tray menu if you'd rather
@@ -96,8 +101,11 @@ for virtual COM port pairs. Take the signed 3.0.0.0 download.
   or a com0com pair happens only when you click it, and Windows asks for administrator
   permission first.
 - Changing the Windows default sound device also only happens when you click it.
-- Your labels and history are kept in `%APPDATA%\ShackPorts\devices.json`. Nothing is sent
+- Your labels and history are kept in `%APPDATA%\ShackPorts\devices.json` and are never sent
   anywhere.
+- Once a day it asks GitHub for the newest version number. As with any web request GitHub sees
+  your internet address, but nothing about you or your devices is sent. Untick
+  **Tell me about new versions** in the tray menu to stop it.
 
 ## Status
 

@@ -260,6 +260,41 @@ static class Program
             return;
         }
 
+        // Diagnostic: --update-selftest <log> <png>: version check against the real GitHub page, an old copy and no connection.
+        if (args.Length == 3 && args[0] == "--update-selftest")
+        {
+            Store.ReadOnly = true;
+            ApplicationConfiguration.Initialize();
+            var a = new App(true);
+            void Log(bool ok, string what) => File.AppendAllText(args[1], $"{(ok ? "ok  " : "FAIL")} {what}\n");
+            Version? Check() { var t = a.CheckForUpdate(); while (!t.IsCompleted) { Application.DoEvents(); Thread.Sleep(20); } return t.Result; }
+            Log(Updates.Parse("v1.10.0") > Updates.Parse("1.9.3"), "1.10.0 is newer than 1.9.3");
+            Log(Updates.Parse("1.6") == Updates.Parse("v1.6.0"), "1.6 and v1.6.0 are the same");
+            Log(Updates.Parse("nightly") == null && Updates.Parse(null) == null, "an odd tag is ignored");
+            var mine = Updates.Current;
+            var latest = Check();
+            Log(latest != null, $"GitHub answered: newest is {latest}, this is {mine}");
+            if (latest == null) { a.ExitThread(); return; }
+            Log((a.Newer != null) == (latest > mine), $"told about an update: {a.Newer != null}");
+            Updates.Current = latest;
+            Check(); Log(a.Newer == null, "same version: nothing shown");
+            Updates.Current = new Version(1, 0, 0);
+            a.Store.Data.Settings.ToldVersion = latest.ToString();   // no note by the clock during the test
+            Check(); Log(a.Newer == latest, "an old copy is told");
+            var api = Updates.Api;
+            Updates.Api = "https://127.0.0.1:1/";
+            Log(Check() == null && a.Newer == latest, "no connection: quiet, and nothing forgotten");
+            Updates.Api = api;
+            var m = new MainForm(a) { StartPosition = FormStartPosition.Manual, Location = new Point(-5000, 0), ShowInTaskbar = false, Size = new Size(1500, 700) };
+            m.RefreshAll(); m.Show();
+            for (int i = 0; i < 20; i++) { Application.DoEvents(); Thread.Sleep(50); }
+            using var bmp = new Bitmap(m.Width, m.Height);
+            m.DrawToBitmap(bmp, new Rectangle(0, 0, m.Width, m.Height));
+            bmp.Save(args[2]);
+            a.ExitThread();
+            return;
+        }
+
         if (args.Length == 2 && args[0] == "--make-ico") { Logo.WriteIco(args[1]); return; }
 
         bool hidden = args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));

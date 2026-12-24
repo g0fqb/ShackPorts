@@ -60,6 +60,10 @@ public sealed class AppSettings
     public bool PopupRemoval { get; set; } = true;
     public int PopupSeconds { get; set; } = 12;
     public bool FirstRunDone { get; set; }
+    /// <summary>Ask GitHub once a day whether there is a newer version.</summary>
+    public bool CheckUpdates { get; set; } = true;
+    /// <summary>The newest version the user has been told about by the clock, so it is said once only.</summary>
+    public string ToldVersion { get; set; } = "";
     /// <summary>Programs the user told ShackPorts to leave out (e.g. one that is installed but not used).</summary>
     public List<string> IgnoredPrograms { get; set; } = new();
 }

@@ -10,7 +10,9 @@ public sealed class MainForm : Form
     readonly TextBox search, details;
     readonly CheckBox connectedOnly, hideBluetooth;
     readonly ToolStripButton btnRemove;
-    readonly Label status;
+    readonly Label status, updateText;
+    readonly Panel updateBar;
+    readonly Button updateGet, updateLater;
 
     public MainForm(App app)
     {
@@ -149,13 +151,34 @@ public sealed class MainForm : Form
         tabs.TabPages.Add(t1); tabs.TabPages.Add(t5); tabs.TabPages.Add(t6); tabs.TabPages.Add(t4); tabs.TabPages.Add(t3); tabs.TabPages.Add(t2);
         foreach (TabPage p in tabs.TabPages) p.Font = Font;   // tab headers are bold; page contents stay regular
 
+        updateBar = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Color.FromArgb(222, 236, 249), Visible = false };
+        updateText = new Label { AutoSize = true, Location = new Point(12, 11), Font = new Font("Segoe UI Semibold", 9.5f) };
+        updateGet = new Button { Text = "Download\u2026", AutoSize = true, Top = 6, BackColor = Color.White };
+        updateGet.Click += (_, _) => Updates.OpenDownloadPage();
+        updateLater = new Button { Text = "Later", AutoSize = true, Top = 6, BackColor = Color.White };
+        updateLater.Click += (_, _) => updateBar.Visible = false;
+        updateBar.Controls.AddRange(new Control[] { updateText, updateGet, updateLater });
+
         Controls.Add(tabs);
+        Controls.Add(updateBar);
         Controls.Add(ts);
+        ShowUpdateBar();
 
         FormClosing += (_, e) =>
         {
             if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); }
         };
+    }
+
+    /// <summary>The "newer version" bar: only there when a check has found one.</summary>
+    public void ShowUpdateBar()
+    {
+        if (IsDisposed) return;
+        updateBar.Visible = app.Newer != null;
+        if (app.Newer == null) return;
+        updateText.Text = $"ShackPorts {app.Newer} is available (you have {Updates.Current}). To update: Exit from the tray icon, then replace ShackPorts.exe. Your names are kept.";
+        updateGet.Left = updateText.Left + updateText.PreferredWidth + 16;
+        updateLater.Left = updateGet.Left + updateGet.PreferredSize.Width + 8;
     }
 
     // Win11's default tab headers are flat grey text and easy to miss (user, 20 Dec 2026):

@@ -87,6 +87,18 @@ public sealed class App : ApplicationContext
 
         if (!startHidden) ShowMain();
 
+        // newer version? shortly after starting (the network may not be up yet at logon), then once a day
+        tray.BalloonTipClicked += (_, _) => { if (Newer != null) Updates.OpenDownloadPage(); };
+        if (!Store.ReadOnly)
+        {
+            updateTimer.Tick += async (_, _) =>
+            {
+                updateTimer.Interval = 24 * 60 * 60 * 1000;
+                if (Store.Data.Settings.CheckUpdates) await CheckForUpdate();
+            };
+            updateTimer.Start();
+        }
+
         // A COM port that was switched to another driver while ShackPorts wasn't running
         if (lostCom.Count > 0)
         {
@@ -95,6 +107,40 @@ public sealed class App : ApplicationContext
             t.Tick += (_, _) => { t.Stop(); t.Dispose(); ShowLostCom(items); };
             t.Start();
         }
+    }
+
+    // ---------- newer version ----------
+
+    readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 30_000 };
+
+    /// <summary>A published version newer than this one, once found.</summary>
+    public Version? Newer { get; private set; }
+
+    /// <summary>Returns the newest published version, or null if it could not be found out.</summary>
+    public async Task<Version?> CheckForUpdate()
+    {
+        var latest = await Updates.Latest();
+        if (latest == null) return null;
+        Newer = latest > Updates.Current ? latest : null;
+        main?.ShowUpdateBar();
+        if (Newer != null && Store.Data.Settings.ToldVersion != Newer.ToString())
+        {
+            Store.Data.Settings.ToldVersion = Newer.ToString();
+            Store.Save();
+            tray.ShowBalloonTip(10_000, "ShackPorts update available", $"Version {Newer} is available (you have {Updates.Current}). Click here for the download page.", ToolTipIcon.Info);
+        }
+        return latest;
+    }
+
+    async void CheckNow()
+    {
+        var latest = await CheckForUpdate();
+        if (latest == null)
+            MessageBox.Show("Could not reach GitHub to check. Try again later.", "ShackPorts", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        else if (Newer == null)
+            MessageBox.Show($"You have the newest version ({Updates.Current}).", "ShackPorts", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        else if (MessageBox.Show($"Version {Newer} is available (you have {Updates.Current}).\n\nOpen the download page?", "ShackPorts", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+            Updates.OpenDownloadPage();
     }
 
     ContextMenuStrip BuildMenu()
@@ -108,12 +154,15 @@ public sealed class App : ApplicationContext
         rem.CheckedChanged += (_, _) => { Store.Data.Settings.PopupRemoval = rem.Checked; Store.Save(); };
         var auto = new ToolStripMenuItem("Start with Windows") { Checked = IsAutostart(), CheckOnClick = true };
         auto.CheckedChanged += (_, _) => SetAutostart(auto.Checked);
-        menu.Items.AddRange(new ToolStripItem[] { known, rem, auto });
+        var upd = new ToolStripMenuItem("Tell me about new versions") { Checked = Store.Data.Settings.CheckUpdates, CheckOnClick = true };
+        upd.CheckedChanged += (_, _) => { Store.Data.Settings.CheckUpdates = upd.Checked; Store.Save(); };
+        menu.Items.AddRange(new ToolStripItem[] { known, rem, auto, upd });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("What's connected now", null, (_, _) => TestPopup());
         menu.Items.Add("Device Manager", null, (_, _) => DriverActions.OpenDeviceManager());
         menu.Items.Add("Sound control panel", null, (_, _) => DriverActions.OpenSoundPanel());
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Check for a new version now", null, (_, _) => CheckNow());
         menu.Items.Add("Help && about ShackPorts", null, (_, _) => ShowAbout());
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
         return menu;
@@ -472,6 +521,7 @@ public sealed class App : ApplicationContext
         tray.Visible = false;
         tray.Dispose();
         watcher.Dispose();
+        updateTimer.Dispose();
         try { Store.Save(); } catch { }
         base.ExitThreadCore();
     }
