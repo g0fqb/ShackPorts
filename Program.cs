@@ -198,6 +198,68 @@ static class Program
             return;
         }
 
+        // Diagnostic: --popup-selftest <log>: do the windows opened from a pop-up stay open when the pop-up's time runs out,
+        // or when another device is plugged in meanwhile? Nothing is saved.
+        if (args.Length == 2 && args[0] == "--popup-selftest")
+        {
+            Store.ReadOnly = true;
+            ApplicationConfiguration.Initialize();
+            var a = new App(true);
+            void Log(bool ok, string what) => File.AppendAllText(args[1], $"{(ok ? "ok  " : "FAIL")} {what}\n");
+            void Wait(double s) { var until = DateTime.UtcNow.AddSeconds(s); while (DateTime.UtcNow < until) { Application.DoEvents(); Thread.Sleep(20); } }
+            static IEnumerable<Control> All(Control c) => c.Controls.Cast<Control>().SelectMany(x => All(x).Prepend(x));
+            void Click(Form f, string text)
+            {
+                var l = All(f).OfType<LinkLabel>().First(x => x.Text.StartsWith(text));
+                f.Activate(); l.Focus();   // as a mouse click does
+                typeof(LinkLabel).GetMethod("OnLinkClicked", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                    .Invoke(l, new object[] { new LinkLabelLinkClickedEventArgs(l.Links[0]) });
+            }
+            PopupItem Fake(string id)
+            {
+                var r = new DeviceRecord { InstanceId = id, Kind = "COM port", LastName = "Self-test device (COM99)", LastCom = "COM99", Present = true };
+                a.Store.Data.Devices[id] = r;
+                return new PopupItem(r, new DevInfo { InstanceId = id }, true, null);
+            }
+            T? Open<T>() where T : Form => Application.OpenForms.OfType<T>().FirstOrDefault(f => f.Visible);
+
+            var first1 = Fake("TEST\\1");
+            a.ShowPopup(new() { first1 }, true);
+            var pop = a.ArrivalPopup!;
+            Wait(0.5);
+            pop.TestClock(60, 2);
+            pop.BeginInvoke(() =>
+            {
+                Wait(1);
+                var dlg = Open<LabelDialog>();
+                Log(dlg != null, "naming window opens");
+                if (dlg != null) All(dlg).OfType<ComboBox>().First().Text = "Self-test name";
+                Wait(3);
+                Log(Open<LabelDialog>() != null, "naming window still open after the pop-up's time ran out");
+                pop.TestClock(60, 60);
+                a.ShowPopup(new() { Fake("TEST\\2") }, true);
+                Wait(1);
+                Log(Open<LabelDialog>() != null, "naming window still open after another device was plugged in");
+                if (Open<LabelDialog>() is { } d) All(d).OfType<Button>().First(b => b.Text == "Save").PerformClick();
+            });
+            Click(pop, "Name it");
+            Wait(0.5);
+            Log(first1.Record.Box == "Self-test name", "typed name was kept");
+
+            var pop2 = a.ArrivalPopup!;
+            if (pop2.IsDisposed) { a.ShowPopup(new() { Fake("TEST\\3") }, true); pop2 = a.ArrivalPopup!; }
+            Click(pop2, "Driver");
+            Wait(0.5);
+            Log(Open<FixDialog>() != null, "driver window opens");
+            pop2.TestClock(60, 0);
+            Wait(1.5);
+            Log(pop2.IsDisposed, "pop-up closes by itself afterwards");
+            Log(Open<FixDialog>() != null, "driver window still open after the pop-up closed");
+            Open<FixDialog>()?.Close();
+            a.ExitThread();
+            return;
+        }
+
         if (args.Length == 2 && args[0] == "--make-ico") { Logo.WriteIco(args[1]); return; }
 
         bool hidden = args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));

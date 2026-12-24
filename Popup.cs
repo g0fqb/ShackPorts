@@ -12,10 +12,13 @@ public sealed class Popup : Form
     readonly Label title;
     readonly System.Windows.Forms.Timer tick = new() { Interval = 500 };
     readonly List<PopupItem> items = new();
-    readonly DateTime created = DateTime.Now;
+    DateTime created = DateTime.Now;
     DateTime closeAt;
     const int W = 460;
     const int MaxRows = 10;
+
+    /// <summary>A naming window opened from this pop-up is on screen: keep the pop-up until it is finished.</summary>
+    public bool Naming { get; private set; }
 
     public TimeSpan Age => DateTime.Now - created;
 
@@ -58,6 +61,7 @@ public sealed class Popup : Form
 
         tick.Tick += (_, _) =>
         {
+            if (Naming) return;
             if (Bounds.Contains(Cursor.Position)) { closeAt = DateTime.Now.AddSeconds(4); return; }
             if (DateTime.Now >= closeAt) Close();
         };
@@ -74,6 +78,13 @@ public sealed class Popup : Form
             cp.ExStyle |= 0x08000000 /*NOACTIVATE*/ | 0x80 /*TOOLWINDOW*/ | 0x8 /*TOPMOST*/;
             return cp;
         }
+    }
+
+    /// <summary>For --popup-selftest: pretend it has been up for a while and is about to close.</summary>
+    internal void TestClock(int ageSeconds, int closeInSeconds)
+    {
+        created = DateTime.Now.AddSeconds(-ageSeconds);
+        closeAt = DateTime.Now.AddSeconds(closeInSeconds);
     }
 
     public void ShowPopup()
@@ -157,7 +168,12 @@ public sealed class Popup : Form
         var links = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 0) };
         AddLink(links, r.Box == "" && !r.UserLabelled ? "Name it…" : "Edit name…", () =>
         {
-            if (app.EditLabel(r.InstanceId, null, items.Select(x => x.Record.InstanceId))) Rebuild();
+            if (Naming) return;
+            Naming = true;
+            bool saved;
+            try { saved = app.EditLabel(r.InstanceId, null, items.Select(x => x.Record.InstanceId)); }
+            finally { Naming = false; closeAt = DateTime.Now.AddSeconds(10); }
+            if (saved && !IsDisposed) Rebuild();
         });
         AddLink(links, r.Problem != 0 ? "Fix it…" : "Driver…", () => app.OpenFix(r.InstanceId));
         if ((r.Problem != 0 || r.LostCom) && app.QuickFix(r, i.Info) is { } qf)

@@ -305,12 +305,14 @@ public sealed class App : ApplicationContext
             .FirstOrDefault();
     }
 
-    void ShowPopup(List<PopupItem> items, bool arrival)
+    internal Popup? ArrivalPopup => arrivalPopup;
+
+    internal void ShowPopup(List<PopupItem> items, bool arrival)
     {
         if (arrival)
         {
             if (removalPopup is { IsDisposed: false } && removalPopup.Age < TimeSpan.FromSeconds(30)) removalPopup.Close();
-            if (arrivalPopup is { IsDisposed: false } && arrivalPopup.Age < TimeSpan.FromSeconds(10))
+            if (arrivalPopup is { IsDisposed: false } && (arrivalPopup.Naming || arrivalPopup.Age < TimeSpan.FromSeconds(10)))
             {
                 arrivalPopup.AddItems(items);
                 return;
@@ -359,12 +361,16 @@ public sealed class App : ApplicationContext
 
     // ---------- actions used by the windows ----------
 
+    /// <summary>With no owner given, Windows Forms uses whichever of our windows is active. That can be a pop-up,
+    /// and when the pop-up's time runs out it would take the opened window (and any typing in it) with it.</summary>
+    IWin32Window OwnerOr(IWin32Window? owner) => owner ?? watcher;
+
     public DevInfo? Live(string id) => new DeviceScanner().Get(id);
 
     public void ShowAbout(IWin32Window? owner = null)
     {
         using var a = new AboutDialog();
-        a.ShowDialog(owner);
+        a.ShowDialog(OwnerOr(owner));
     }
 
     public void ShowMain()
@@ -392,7 +398,7 @@ public sealed class App : ApplicationContext
     {
         if (!Store.Data.Devices.TryGetValue(id, out var r)) return false;
         using var dlg = new LabelDialog(r, BoxNames(), Related(r, burst));
-        if (dlg.ShowDialog(owner) != DialogResult.OK) return false;
+        if (dlg.ShowDialog(OwnerOr(owner)) != DialogResult.OK) return false;
         Store.Save();
         main?.RefreshAll();
         return true;
@@ -413,7 +419,7 @@ public sealed class App : ApplicationContext
         if (!Store.Data.Devices.ContainsKey(id)) return;
         var f = new FixDialog(this, id);
         f.FormClosed += (_, _) => f.Dispose();
-        f.Show(owner);
+        f.Show(OwnerOr(owner));
         f.Activate();
     }
 
