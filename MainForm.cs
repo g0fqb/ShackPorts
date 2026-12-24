@@ -210,6 +210,16 @@ public sealed class MainForm : Form
         m.Items.Add("Driver / COM number…", null, (_, _) => { if (Need() is { } r) DriverActions.OpenProperties(r.InstanceId, this); });
         m.Items.Add("Copy COM / audio name", null, (_, _) => { if (Selected() is { } r && r.Address != "") Clipboard.SetText(r.Address); });
         m.Items.Add("Copy device ID", null, (_, _) => { if (Selected() is { } r) Clipboard.SetText(r.InstanceId); });
+        var mute = new ToolStripMenuItem("Don't tell me about this device");
+        mute.Click += (_, _) =>
+        {
+            if (Selected() is not { } r) return;
+            r.Muted = !r.Muted;
+            app.Store.Save();
+            RefreshAll();
+        };
+        m.Items.Add(mute);
+        m.Opening += (_, _) => { var r = Selected(); mute.Enabled = r != null; mute.Checked = r?.Muted == true; };
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add("Remove old entry from Windows…", null, (_, _) => RemoveSelected());
         m.Items.Add("Forget in this list only", null, (_, _) =>
@@ -467,6 +477,7 @@ public sealed class MainForm : Form
         if (r.VidPid != "") sb.AppendLine($"USB VID:PID   : {r.VidPid}");
         if (r.Serial != "") sb.AppendLine($"USB serial    : {r.Serial}");
         if (r.FirstSeen != null) sb.AppendLine($"First seen    : {r.FirstSeen:yyyy-MM-dd}");
+        if (r.Muted) sb.AppendLine("Pop-ups       : off for this device (right-click it to turn them back on)");
         if (r.Notes != "") sb.AppendLine($"Notes         : {r.Notes.Replace("\n", "\n                ")}");
         var setups = r.Kind.Contains("COM") ? UsesOf(r.LastCom) : new();
         if (setups.Count > 0)

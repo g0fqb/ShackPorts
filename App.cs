@@ -261,6 +261,7 @@ public sealed class App : ApplicationContext
             var r = Upsert(d, boxes, out bool isNew);
             if (!added.Contains(d)) continue;
             r.LastConnected = now;
+            if (r.Muted) continue;
             Store.Data.Events.Add(new EventRecord { Time = now, Action = "Connected", InstanceId = d.InstanceId, Description = r.Display, Address = r.Address });
             addedItems.Add(new PopupItem(r, d, isNew, isNew && !r.UserLabelled && r.Box == "" ? FindMovedTwin(r) : null));
         }
@@ -270,6 +271,7 @@ public sealed class App : ApplicationContext
             if (!Store.Data.Devices.TryGetValue(d.InstanceId, out var r)) continue;
             r.Present = false;
             r.LastDisconnected = now;
+            if (r.Muted) continue;
             Store.Data.Events.Add(new EventRecord { Time = now, Action = "Disconnected", InstanceId = d.InstanceId, Description = r.Display, Address = r.Address });
             removedItems.Add(new PopupItem(r, d, false, null));
         }

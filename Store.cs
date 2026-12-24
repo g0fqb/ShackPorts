@@ -9,6 +9,8 @@ public sealed class DeviceRecord
     public string Role { get; set; } = "";      // what this entry is for: "CI-V / CAT", "RX audio"
     public string Notes { get; set; } = "";
     public bool UserLabelled { get; set; }
+    /// <summary>No plug/unplug pop-ups or history for this device (a lost COM port is still reported).</summary>
+    public bool Muted { get; set; }
 
     public string LastName { get; set; } = "";
     public string LastCom { get; set; } = "";

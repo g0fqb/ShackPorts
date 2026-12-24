@@ -24,7 +24,10 @@ are set to talk to the radio directly instead of going through Win4IcomSuite.*
 - **Your own labels and notes.** Name anything else yourself: rotator, TNC, programming
   cable. The labels stay with the device, even when Windows renumbers it.
 - **Pop-up when something is plugged in or removed.** It shows what the device is, which COM
-  port or sound device it got, and warns you if the driver failed to start.
+  port or sound device it got, and warns you if the driver failed to start. Right-click a
+  device and tick **Don't tell me about this device** to silence one that comes and goes a lot,
+  such as a TV on HDMI. (With many handheld programming cables the USB chip is in the cable, so
+  you get the pop-up when the cable is plugged in, not when the radio is switched on.)
 - **"COM port lost" warning.** If a device that used to be a COM port is now on a different
   driver (for example after a firmware tool installed a generic USB driver), ShackPorts tells
   you which COM number disappeared. It also offers to put the old driver back.
