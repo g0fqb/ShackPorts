@@ -99,8 +99,12 @@ public sealed class Store
             .ToDictionary(g => g.Key, g => { var r = g.First(); r.InstanceId = g.Key; return r; });
     }
 
+    /// <summary>Set by the diagnostic modes: a second copy must not write over the running copy's file.</summary>
+    public static bool ReadOnly;
+
     public void Save()
     {
+        if (ReadOnly) return;
         Directory.CreateDirectory(Folder);
         if (Data.Events.Count > 5000) Data.Events.RemoveRange(0, Data.Events.Count - 5000);
         var tmp = FilePath + ".tmp";

@@ -346,7 +346,7 @@ sealed class WiringPanel : UserControl
         }
     }
 
-    static GraphicsPath Rounded(Rectangle r, int rad)
+    internal static GraphicsPath Rounded(Rectangle r, int rad)
     {
         var p = new GraphicsPath();
         int d = rad * 2;

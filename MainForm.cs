@@ -140,10 +140,13 @@ public sealed class MainForm : Form
         var t5 = new TabPage("Wiring diagram");
         t5.Controls.Add(wiring);
 
+        var t6 = new TabPage("Program messages (UDP / TCP)");
+        t6.Controls.Add(new NetPanel(app));
+
         var tabs = MakeTabs();
         var t1 = new TabPage("Devices"); t1.Controls.Add(split); t1.Controls.Add(fb);
         var t2 = new TabPage("Plug / unplug history"); t2.Controls.Add(history);
-        tabs.TabPages.Add(t1); tabs.TabPages.Add(t5); tabs.TabPages.Add(t4); tabs.TabPages.Add(t3); tabs.TabPages.Add(t2);
+        tabs.TabPages.Add(t1); tabs.TabPages.Add(t5); tabs.TabPages.Add(t6); tabs.TabPages.Add(t4); tabs.TabPages.Add(t3); tabs.TabPages.Add(t2);
         foreach (TabPage p in tabs.TabPages) p.Font = Font;   // tab headers are bold; page contents stay regular
 
         Controls.Add(tabs);

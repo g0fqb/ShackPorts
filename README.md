@@ -53,6 +53,11 @@ are set to talk to the radio directly instead of going through Win4IcomSuite.*
   the virtual COM pair, and the program at the far end. The radio's audio is shown too.
   Mistakes are drawn in amber: a program on the wrong end of a pair, a pair end nobody
   uses, or a program bypassing the hub program. **Save picture...** keeps a copy for your notes.
+- **Program messages (UDP / TCP).** Which numbered network ports JTDX, WSJT-X, JS8Call,
+  GridTracker 2 and Log4OM 2 use to pass messages to each other: who sends, who listens, and
+  which are open right now. It warns you when two programs are set to listen on the same port,
+  or when messages go to a port nothing is listening on. It only looks: it opens no ports and
+  changes no settings.
 - **Knows what your programs are set to.** ShackPorts reads the saved settings of
   Win4IcomSuite, OmniRig, Log4OM, flrig, JTDX, WSJT-X and JS8Call, and shows next to each
   COM port which programs are set to use it. It warns you when:
@@ -61,6 +66,8 @@ are set to talk to the radio directly instead of going through Win4IcomSuite.*
     program is pointing at the wrong port.
   It only reads these settings and never changes them.
 - **History and export.** A plug / unplug log and a CSV export of everything you have labelled.
+
+![Program messages tab](docs/messages.png)
 
 ![Audio tab](docs/audio.png)
 

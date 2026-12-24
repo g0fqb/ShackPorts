@@ -49,6 +49,7 @@ static class Program
         // Diagnostic renders: --preview about|zadig|lost <png> [instanceId]
         if (args.Length >= 3 && args[0] == "--preview")
         {
+            Store.ReadOnly = true;
             ApplicationConfiguration.Initialize();
             var a = new App(true);
             Form f;
@@ -58,6 +59,14 @@ static class Program
                 var wp = new WiringPanel(a) { HideSerials = args.Length > 3 && args[3] == "noserial" };
                 wp.Rebuild();
                 using var pic = wp.Render();
+                pic.Save(args[2]);
+                a.ExitThread();
+                return;
+            }
+            else if (args[1] == "net")
+            {
+                using var np = new NetPanel(a);
+                using var pic = np.Render();
                 pic.Save(args[2]);
                 a.ExitThread();
                 return;
@@ -139,6 +148,17 @@ static class Program
             return;
         }
 
+        // Diagnostic: network ports in the programs' settings, what is open now, and a check of the warnings
+        if (args.Length == 2 && args[0] == "--list-net")
+        {
+            var uses = NetPorts.Load();
+            var ports = uses.Select(u => (u.Proto, u.Port)).ToHashSet();
+            File.WriteAllText(args[1], string.Join("\n", uses) + "\n-- open now\n"
+                + string.Join("\n", NetPorts.OpenNow().Where(o => ports.Contains((o.Proto, o.Port)) || NetPorts.FamilyOfProcess(o.Process) != ""))
+                + "\n-- running: " + string.Join(", ", NetPorts.RunningFamilies()) + "\n-- self-test\n" + NetPorts.SelfTest());
+            return;
+        }
+
         if (args.Length == 2 && args[0] == "--list-audio")   // read-only
         {
             using var snap = AudioSnapshot.Take();
@@ -152,6 +172,7 @@ static class Program
         // Logs the stages; run --list-audio alongside to see who has the radio inputs open.
         if (args.Length == 2 && args[0] == "--listen-selftest")
         {
+            Store.ReadOnly = true;
             ApplicationConfiguration.Initialize();
             var a = new App(true);
             var f = new Form { Size = new Size(900, 500), StartPosition = FormStartPosition.Manual, Location = new Point(-5000, 0), ShowInTaskbar = false };
