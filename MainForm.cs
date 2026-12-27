@@ -44,6 +44,8 @@ public sealed class MainForm : Form
         ts.Items.Add(new ToolStripButton("Rescan", null, (_, _) => app.Rescan()));
         ts.Items.Add(new ToolStripButton("What's connected now", null, (_, _) => app.TestPopup()) { ToolTipText = "Pop up a summary of every radio, COM port and audio device connected right now" });
         ts.Items.Add(new ToolStripButton("Help / About", null, (_, _) => app.ShowAbout(this)) { Alignment = ToolStripItemAlignment.Right });
+        ts.Items.Add(new ToolStripButton("\u2665 Support", null, (_, _) => AboutDialog.OpenSupport())
+        { Alignment = ToolStripItemAlignment.Right, ForeColor = Color.FromArgb(196, 110, 0), ToolTipText = "ShackPorts is free. If you would like to help, this opens PayPal in your browser." });
 
         // ---- filter bar ----
         var fb = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 34, Padding = new Padding(8, 5, 8, 0) };

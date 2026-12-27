@@ -111,6 +111,7 @@ static class Logo
 public sealed class AboutDialog : Form
 {
     const string Website = "https://g0fqb.org";
+    const string SupportPage = "https://www.paypal.com/donate?business=g0fqb%40g0fqb.org&currency_code=GBP&item_name=ShackPorts";
 
     public AboutDialog()
     {
@@ -196,10 +197,16 @@ public sealed class AboutDialog : Form
         };
         Controls.Add(help);
 
+        var support = new Button { Text = "\u2665 Support ShackPorts", AutoSize = true, ForeColor = Color.FromArgb(196, 110, 0), Location = new Point(24, 540) };
+        support.Click += (_, _) => OpenSupport();
+        Controls.Add(support);
+
         var ok = new Button { Text = "Close", Width = 90, Location = new Point(526, 540), DialogResult = DialogResult.OK };
         Controls.Add(ok);
         AcceptButton = CancelButton = ok;
     }
+
+    public static void OpenSupport() => Open(SupportPage);
 
     static void Open(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 }
