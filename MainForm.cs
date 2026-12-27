@@ -47,6 +47,15 @@ public sealed class MainForm : Form
         ts.Items.Add(new ToolStripButton("\u2665 Support", null, (_, _) => AboutDialog.OpenSupport())
         { Alignment = ToolStripItemAlignment.Right, ForeColor = Color.FromArgb(196, 110, 0), ToolTipText = "ShackPorts is free. If you would like to help, this opens PayPal in your browser." });
 
+        // stays put after "Later" hides the bar, so an update can't be missed
+        updateButton = new ToolStripButton("Update available", null, (_, _) => Updates.OpenDownloadPage())
+        {
+            Alignment = ToolStripItemAlignment.Right, Visible = false, ForeColor = Color.White, BackColor = Color.FromArgb(0, 103, 192),
+            Font = new Font("Segoe UI Semibold", 9f), ToolTipText = "Opens the download page in your browser",
+        };
+        ts.Items.Add(updateButton);
+        Activated += (_, _) => app.CheckForUpdateIfDue();
+
         // ---- filter bar ----
         var fb = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 34, Padding = new Padding(8, 5, 8, 0) };
         fb.Controls.Add(new Label { Text = "Search:", AutoSize = true, Margin = new Padding(0, 4, 4, 0) });
@@ -158,7 +167,7 @@ public sealed class MainForm : Form
         updateGet = new Button { Text = "Download\u2026", AutoSize = true, Top = 6, BackColor = Color.White };
         updateGet.Click += (_, _) => Updates.OpenDownloadPage();
         updateLater = new Button { Text = "Later", AutoSize = true, Top = 6, BackColor = Color.White };
-        updateLater.Click += (_, _) => updateBar.Visible = false;
+        updateLater.Click += (_, _) => { laterVersion = app.Newer; updateBar.Visible = false; };
         updateBar.Controls.AddRange(new Control[] { updateText, updateGet, updateLater });
 
         Controls.Add(tabs);
@@ -172,12 +181,17 @@ public sealed class MainForm : Form
         };
     }
 
+    readonly ToolStripButton updateButton;
+    Version? laterVersion;
+
     /// <summary>The "newer version" bar: only there when a check has found one.</summary>
     public void ShowUpdateBar()
     {
         if (IsDisposed) return;
-        updateBar.Visible = app.Newer != null;
+        updateBar.Visible = app.Newer != null && app.Newer != laterVersion;
+        updateButton.Visible = app.Newer != null;
         if (app.Newer == null) return;
+        updateButton.Text = $"Update to {app.Newer}";
         updateText.Text = $"ShackPorts {app.Newer} is available (you have {Updates.Current}). To update: Exit from the tray icon, then replace ShackPorts.exe. Your names are kept.";
         updateGet.Left = updateText.Left + updateText.PreferredWidth + 16;
         updateLater.Left = updateGet.Left + updateGet.PreferredSize.Width + 8;

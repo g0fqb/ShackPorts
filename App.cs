@@ -87,13 +87,14 @@ public sealed class App : ApplicationContext
 
         if (!startHidden) ShowMain();
 
-        // newer version? shortly after starting (the network may not be up yet at logon), then once a day
+        // newer version? shortly after starting (the network may not be up yet at logon), then every few hours, and
+        // whenever the window is opened or clicked on (see CheckForUpdateIfDue)
         tray.BalloonTipClicked += (_, _) => { if (Newer != null) Updates.OpenDownloadPage(); };
         if (!Store.ReadOnly)
         {
             updateTimer.Tick += async (_, _) =>
             {
-                updateTimer.Interval = 24 * 60 * 60 * 1000;
+                updateTimer.Interval = 4 * 60 * 60 * 1000;
                 if (Store.Data.Settings.CheckUpdates) await CheckForUpdate();
             };
             updateTimer.Start();
@@ -113,12 +114,23 @@ public sealed class App : ApplicationContext
 
     readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 30_000 };
 
+    DateTime lastCheck = DateTime.MinValue;
+
+    /// <summary>Called when the window comes to the front, so someone looking at it isn't left with an old answer.
+    /// At most once an hour.</summary>
+    public async void CheckForUpdateIfDue()
+    {
+        if (Store.ReadOnly || !Store.Data.Settings.CheckUpdates || DateTime.UtcNow - lastCheck < TimeSpan.FromHours(1)) return;
+        await CheckForUpdate();
+    }
+
     /// <summary>A published version newer than this one, once found.</summary>
     public Version? Newer { get; private set; }
 
     /// <summary>Returns the newest published version, or null if it could not be found out.</summary>
     public async Task<Version?> CheckForUpdate()
     {
+        lastCheck = DateTime.UtcNow;
         var latest = await Updates.Latest();
         if (latest == null) return null;
         Newer = latest > Updates.Current ? latest : null;
